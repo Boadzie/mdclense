@@ -1,5 +1,14 @@
 venv/
+.venv/
+__pycache__/
 tests/__pycache__/
 src/mdclense/__pycache__/
 .pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
 dist/
+*.egg-info/
