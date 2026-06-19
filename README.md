@@ -2,14 +2,39 @@
 
 > A lightweight, efficient Python library for converting Markdown to plain text. `mdclense` strips away all Markdown formatting while preserving the original content, making it perfect for text analysis, content extraction, and data processing pipelines.
 
+Ideal for **AI/LLM pipelines** — cleaning text for RAG ingestion, embeddings, and
+prepping or normalizing model input/output — where you want fast, deterministic,
+content-preserving stripping rather than routing every document through a model.
+
 ## Features
 
-- Comprehensive Markdown support
+- Two engines: a **zero-dependency** regex engine and an opt-in **spec-correct** AST engine
 - Preserves content while removing formatting
 - Handles complex nested structures
 - Clean whitespace management
 - JSON-like structure support
-- Zero dependencies beyond Python standard library
+- Deterministic and offline — no network, no API keys
+
+## Choosing an engine
+
+| | `engine="regex"` (default) | `engine="ast"` |
+|---|---|---|
+| Dependencies | None (standard library) | `markdown-it-py` |
+| Correctness | Best-effort | CommonMark-correct |
+| Intraword underscores (`my_var_name`) | ⚠️ can be mangled | ✅ preserved |
+| Idempotent on real docs | No | Yes |
+| Install | `pip install mdclense` | `pip install mdclense[robust]` |
+
+```python
+from mdclense import MarkdownParser
+
+MarkdownParser().parse(md)               # zero-dependency, default
+MarkdownParser(engine="ast").parse(md)   # spec-correct (needs the [robust] extra)
+```
+
+Use the **regex** engine for quick, dependency-free stripping of typical prose. Use
+the **ast** engine when correctness matters — code-heavy text, identifiers with
+underscores, or anything you need to be reliable at scale.
 
 ## Supported Markdown Elements
 
@@ -29,13 +54,14 @@
 ## Installation
 
 ```bash
-pip install mdclense
+pip install mdclense            # zero-dependency regex engine
+pip install mdclense[robust]    # adds the spec-correct AST engine
 ```
 
 ## Quick Start
 
 ```python
-from mdclense.parser import MarkdownParser
+from mdclense import MarkdownParser
 
 
 # Create a parser instance
@@ -101,7 +127,10 @@ print(plain_text) # Code blocks are replaced with [CODE BLOCK] placeholder
 
 ```python
 class MarkdownParser:
-    def parse(markdown_text: str) -> str:
+    def __init__(self, engine: str = "regex"):
+        """engine: "regex" (zero-dependency, default) or "ast" (needs [robust])."""
+
+    def parse(self, markdown_text: str) -> str:
         """
         Convert markdown text to plain text by removing all markdown formatting.
 
@@ -112,6 +141,15 @@ class MarkdownParser:
             str: Plain text without markdown formatting
         """
 ````
+
+### Guarantees
+
+- **Both engines:** `parse()` never raises and always returns a `str`; plain
+  alphanumeric words are never deleted. Verified against the full CommonMark spec
+  corpus and property-based tests.
+- **`engine="ast"`:** CommonMark-correct, and idempotent on realistic documents
+  (`parse(parse(x)) == parse(x)`). Note that `__init__`-style tokens are treated as
+  emphasis per the CommonMark spec (exactly as GitHub renders them).
 
 ## Contributing
 
@@ -125,13 +163,23 @@ Contributions are welcome! Please feel free to submit a Pull Request. For major 
 
 ## Testing
 
-```bash
-# Install development dependencies
-pip install pytest
+The suite runs every test against each available engine and includes the official
+CommonMark spec corpus (652 cases), property-based tests (Hypothesis), and
+golden-file regression tests.
 
-# Run tests
-pytest tests/
+```bash
+# Install development dependencies (includes both engines)
+pip install -e ".[test]"
+
+# Run the full suite
+pytest
+
+# With coverage
+pytest --cov=mdclense --cov-report=term-missing
 ```
+
+CI runs the suite on Python 3.11–3.13 in two configurations — zero-dependency
+(regex only) and full (both engines) — plus `ruff` and `mypy`.
 
 ## License
 
