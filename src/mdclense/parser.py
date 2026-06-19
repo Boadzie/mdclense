@@ -3,11 +3,34 @@ import re
 
 class MarkdownParser:
     """
-    A comprehensive markdown parser that converts markdown text to plain text.
-    Handles all common markdown syntax elements.
+    A markdown parser that converts markdown text to plain text.
+
+    Two engines are available:
+
+    * ``engine="regex"`` (default) -- pure standard library, zero dependencies.
+      Fast and good enough for most prose, but not CommonMark-correct (e.g. it
+      can mangle intraword underscores like ``my_var_name``).
+    * ``engine="ast"`` -- spec-correct, built on markdown-it-py. Requires the
+      optional extra: ``pip install mdclense[robust]``.
+
+    Both engines expose the same :meth:`parse` interface.
     """
 
-    def __init__(self):
+    SUPPORTED_ENGINES = ("regex", "ast")
+
+    def __init__(self, engine: str = "regex"):
+        if engine not in self.SUPPORTED_ENGINES:
+            raise ValueError(
+                f"unknown engine {engine!r}; expected one of {self.SUPPORTED_ENGINES}"
+            )
+        self.engine = engine
+        # Built eagerly so a missing optional dependency fails fast and clearly.
+        self._ast_engine = None
+        if engine == "ast":
+            from mdclense._ast import AstEngine
+
+            self._ast_engine = AstEngine()
+
         # Common markdown patterns
         self.patterns = {
             "headers": r"^#{1,6}\s+",  # Headers with #
@@ -23,7 +46,8 @@ class MarkdownParser:
             "links": r"\[([^\]]+)\]\(([^)]+)\)",  # Links [text](url)
             "images": r"!\[([^\]]*)\]\(([^)]+)\)",  # Images ![alt](url)
             "reference_links": r"\[([^\]]+)\]\[([^\]]*)\]",  # Reference links
-            "reference_defs": r"^\[([^\]]+)\]:\s*([^\s]+)(?:\s+\"([^\"]+)\")?\s*$",  # Reference definitions
+            # Reference definitions
+            "reference_defs": r"^\[([^\]]+)\]:\s*([^\s]+)(?:\s+\"([^\"]+)\")?\s*$",
             "blockquotes": r"^\s*>\s+",  # Blockquotes
             "unordered_lists": r"^\s*[-*+]\s+",  # Unordered lists
             "ordered_lists": r"^\s*\d+\.\s+",  # Ordered lists
@@ -190,6 +214,16 @@ class MarkdownParser:
         # Remove trailing/leading whitespace from whole text
         return text.strip()
 
+    def _preprocess_json_like(self, markdown_text):
+        """Extract the value from a JSON-like ``"key": "value"`` string, if present."""
+        if markdown_text.startswith('"') and ":" in markdown_text:
+            try:
+                content = markdown_text.split(":", 1)[1].strip().strip('"')
+                return content.replace("\\n", "\n").replace('\\"', '"')
+            except Exception:
+                return markdown_text
+        return markdown_text
+
     def parse(self, markdown_text):
         """
         Convert markdown text to plain text by removing all markdown formatting
@@ -200,15 +234,10 @@ class MarkdownParser:
         Returns:
             str: Plain text without markdown formatting
         """
-        # Handle JSON-like structure if present
-        if markdown_text.startswith('"') and ":" in markdown_text:
-            try:
-                content = markdown_text.split(":", 1)[1].strip().strip('"')
-                content = content.replace("\\n", "\n").replace('\\"', '"')
-            except:
-                content = markdown_text
-        else:
-            content = markdown_text
+        content = self._preprocess_json_like(markdown_text)
+
+        if self.engine == "ast":
+            return self.clean_whitespace(self._ast_engine.to_text(content))
 
         # Apply transformations in the correct order
         text = content

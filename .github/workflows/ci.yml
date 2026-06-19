@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Ruff
+        run: uv run --with ruff ruff check .
+      - name: Mypy
+        run: uv run --with mypy --with markdown-it-py mypy
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+        deps: [minimal, robust]
+    name: test (py${{ matrix.python-version }}, ${{ matrix.deps }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v5
+
+      # The "minimal" matrix leg installs NO optional deps. It proves the regex
+      # engine works with zero dependencies and that the ast tests cleanly skip.
+      - name: Install (minimal / zero-dependency)
+        if: matrix.deps == 'minimal'
+        run: uv pip install --system -e . pytest hypothesis
+      - name: Test (minimal)
+        if: matrix.deps == 'minimal'
+        run: pytest -q
+
+      # The "robust" matrix leg installs markdown-it-py and exercises both engines
+      # plus the coverage gate.
+      - name: Install (robust)
+        if: matrix.deps == 'robust'
+        run: uv pip install --system -e ".[test]" pytest-cov
+      - name: Test (robust)
+        if: matrix.deps == 'robust'
+        run: pytest -q --cov=mdclense --cov-report=term-missing --cov-fail-under=90
