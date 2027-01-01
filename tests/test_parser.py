@@ -133,6 +133,11 @@ def test_html(parser, html, expected):
     assert parser.parse(html) == expected
 
 
+def test_autolinks_in_html(parser):
+    text = "<em>See</em> <https://example.org/docs> or <help@example.org>."
+    assert parser.parse(text) == "See https://example.org/docs or help@example.org."
+
+
 def test_footnotes(parser):
     """Test footnote parsing"""
     text = """Here's a note[^1] and another[^2]
