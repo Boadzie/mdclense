@@ -176,6 +176,11 @@ def test_whitespace_cleaning(parser, input_text, expected):
     assert parser.parse(input_text) == expected
 
 
+def test_quoted_prose_with_colons(parser):
+    for text in ['"Meeting at 09:30"', '"Note": keep **this**', '"https://example.org"']:
+        assert parser.parse(text) == text.replace("**", "")
+
+
 def test_json_like_structure(parser):
     """Test parsing JSON-like structure"""
     test_cases = [

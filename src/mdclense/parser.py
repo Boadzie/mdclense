@@ -216,12 +216,11 @@ class MarkdownParser:
 
     def _preprocess_json_like(self, markdown_text):
         """Extract the value from a JSON-like ``"key": "value"`` string, if present."""
-        if markdown_text.startswith('"') and ":" in markdown_text:
-            try:
-                content = markdown_text.split(":", 1)[1].strip().strip('"')
-                return content.replace("\\n", "\n").replace('\\"', '"')
-            except Exception:
-                return markdown_text
+        match = re.fullmatch(
+            r'"(?:[^"\\]|\\.)*"\s*:\s*"((?:[^"\\]|\\.)*)"\s*', markdown_text
+        )
+        if match:
+            return match.group(1).replace("\\n", "\n").replace('\\"', '"')
         return markdown_text
 
     def parse(self, markdown_text):
