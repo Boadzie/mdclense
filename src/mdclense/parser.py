@@ -174,6 +174,10 @@ class MarkdownParser:
 
     def remove_html(self, text):
         """Remove HTML tags"""
+        # Preserve the visible text of Markdown autolinks before stripping tags.
+        text = re.sub(
+            r"<(https?://[^\s<>]+|[^\s<>@]+@[^\s<>@]+)>", r"\1", text, flags=re.I
+        )
         return re.sub(self.patterns["html_tags"], "", text)
 
     def remove_strikethrough(self, text):
